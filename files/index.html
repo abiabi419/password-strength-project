@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Password Strength &amp; Similarity Checker</title>
+<meta name="claude:search" content="A live password strength and similarity checker built as a data structures project. Type a password to see a score, weak patterns, repeated strings and similarity to earlier entries. Uses hashing, Rabin-Karp and KMP string matching. Nothing is stored or sent anywhere. Dark neon theme with glowing, animated effects inside a boxed panel on a near-black background with security artwork (shield, padlock, key, fingerprint).">
+<style>
+:root{color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#f4f6fa;--card:#fff;--fg:#1b1f27;--mut:#5d6575;--bd:#dfe3ea;--acc:#3454d1;--chip:#eaeefb;--inp:#fff}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14171c;--card:#1d2128;--fg:#e8eaee;--mut:#a0a8b6;--bd:#2f3541;--acc:#7b93ff;--chip:#262c3a;--inp:#14171c}}
+:root[data-theme="dark"]{--bg:#0b0e1a;--card:#141a2e;--fg:#eef1ff;--mut:#9aa6c8;--bd:#28325a;--acc:#8aa0ff;--chip:#1d2545;--inp:#0d1224}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:720px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:1.5rem;margin:8px 0 4px}h2{font-size:1.05rem;margin:0 0 10px}
+.sub{color:var(--mut);margin:0 0 16px;font-size:.92rem}
+.tabs{display:flex;gap:8px;margin-bottom:14px}
+.tab{flex:1;padding:10px;border:1px solid var(--bd);background:var(--card);color:var(--fg);border-radius:10px;font:inherit;cursor:pointer}
+.tab[aria-selected="true"]{background:var(--acc);color:#fff;border-color:var(--acc)}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px;margin-bottom:14px}
+.row{display:flex;gap:8px}
+input[type=password],input[type=text]{flex:1;min-width:0;padding:11px 12px;border:1px solid var(--bd);border-radius:10px;background:var(--inp);color:var(--fg);font:inherit}
+button.sm{padding:8px 12px;border:1px solid var(--bd);background:var(--chip);color:var(--fg);border-radius:10px;font:inherit;cursor:pointer}
+button.pri{background:var(--acc);color:#fff;border-color:var(--acc)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.chips button{font-size:.8rem;padding:5px 10px;border-radius:999px}
+.meter{height:12px;border-radius:99px;background:var(--bd);overflow:hidden;margin:6px 0}
+.meter i{display:block;height:100%;width:0;transition:width .25s,background .25s}
+.big{display:flex;justify-content:space-between;align-items:baseline;font-weight:600}
+.stats{color:var(--mut);font-size:.88rem;margin-top:6px}
+ul.f{list-style:none;padding:0;margin:8px 0 0}
+ul.f li{display:flex;gap:10px;padding:7px 0;border-top:1px solid var(--bd);font-size:.93rem}
+ul.f b{min-width:38px;color:#d6336c}
+.ok{color:#2b9348}
+.hint{color:var(--mut);font-size:.85rem}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.cmp div{background:var(--chip);border-radius:10px;padding:10px}
+.cmp strong{display:block;font-size:1.4rem}
+table{width:100%;border-collapse:collapse;font-size:.85rem}
+.scroll{overflow-x:auto}
+td,th{text-align:left;padding:6px 8px;border-top:1px solid var(--bd);vertical-align:top}
+details summary{cursor:pointer;font-weight:600}
+[hidden]{display:none!important}
+body{background:radial-gradient(1100px 600px at 10% -10%,#22307066,transparent),radial-gradient(900px 500px at 100% 10%,#4b1f6a55,transparent),var(--bg);background-attachment:fixed}
+.orb{position:fixed;border-radius:50%;filter:blur(80px);opacity:.35;z-index:-1;pointer-events:none;animation:float 14s ease-in-out infinite}
+.o1{width:320px;height:320px;background:#4f6bff;top:-90px;left:-90px}
+.o2{width:280px;height:280px;background:#b44bff;bottom:-70px;right:-70px;animation-delay:-6s}
+@keyframes float{50%{transform:translate(40px,30px) scale(1.15)}}
+h1{background:linear-gradient(90deg,#8fa4ff,#c78bff,#6fe3ff,#8fa4ff);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shine 6s linear infinite}
+@keyframes shine{to{background-position:200% 0}}
+.card{background:color-mix(in srgb,var(--card) 82%,transparent);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:0 8px 30px #0006;transition:transform .2s,border-color .2s,box-shadow .2s;animation:rise .5s ease backwards}
+.card:hover{transform:translateY(-2px);border-color:var(--acc);box-shadow:0 10px 36px #0008,0 0 22px #7b93ff33}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}}
+input:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px #7b93ff40,0 0 20px #7b93ff40}
+button.sm,.tab{transition:transform .15s,box-shadow .15s}
+button.sm:hover,.tab:hover{transform:translateY(-1px);box-shadow:0 0 14px #7b93ff66}
+button.pri,.tab[aria-selected="true"]{background:linear-gradient(90deg,#4f6bff,#9b5cff);border-color:transparent;color:#fff}
+.tab[aria-selected="true"]{box-shadow:0 0 18px #7b93ff77}
+.meter i{position:relative;overflow:hidden}
+.meter i::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,#ffffff66,transparent);transform:translateX(-100%);animation:sweep 2.2s ease-in-out infinite}
+@keyframes sweep{to{transform:translateX(100%)}}
+ul.f li{animation:slide .25s ease backwards}
+@keyframes slide{from{opacity:0;transform:translateX(-8px)}}
+ul.f b{color:#ff7aa8}.ok{color:#4ade80}
+#num{text-shadow:0 0 14px var(--acc)}
+body{background:#03050a;padding:20px 14px}
+.orb{display:none}
+main{position:relative;max-width:760px;margin:0 auto;padding:22px 18px 28px;border:1px solid #2b3768;border-radius:22px;background:radial-gradient(700px 360px at 0% 0%,#22307055,transparent),radial-gradient(600px 320px at 100% 100%,#4b1f6a44,transparent),#0b0e1a;box-shadow:0 0 0 1px #0007,0 0 40px #4f6bff33,0 20px 60px #000c;overflow:hidden}
+main>:last-child{margin-bottom:0}
+.pwv{font-family:ui-monospace,Menlo,Consolas,monospace;word-break:break-all;background:var(--chip);border-radius:10px;padding:9px 12px;margin:4px 0 10px;letter-spacing:.04em}
+.sbs .k{font-size:.8rem;color:var(--mut)}
+mark.hl{background:#ffd43b;color:#1b1f27;border-radius:4px;padding:0 1px}
+.bg{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+.bg::before{content:"";position:absolute;inset:0;background-image:linear-gradient(#4f6bff14 1px,transparent 1px),linear-gradient(90deg,#4f6bff14 1px,transparent 1px);background-size:48px 48px;-webkit-mask-image:radial-gradient(ellipse at center,transparent 25%,#000 90%);mask-image:radial-gradient(ellipse at center,transparent 25%,#000 90%)}
+.bg svg{position:absolute;fill:none;stroke:#7b93ff;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 10px #4f6bffaa);opacity:.55}
+.s1{left:2vw;top:14vh;width:clamp(120px,17vw,260px);animation:bob 12s ease-in-out infinite}
+.s2{right:2vw;top:38vh;width:clamp(110px,15vw,230px);stroke:#b98bff;animation:bob 15s ease-in-out infinite reverse}
+.s3{left:4vw;bottom:6vh;width:clamp(120px,15vw,240px);opacity:.4;transform:rotate(-18deg)}
+.s4{right:5vw;top:5vh;width:clamp(80px,9vw,140px);opacity:.35;stroke:#6fe3ff}
+.bin{position:absolute;right:3vw;bottom:4vh;margin:0;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;color:#6fe3ff;opacity:.28;text-align:right}
+.scan{position:absolute;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,#6fe3ff88,transparent);animation:scan 7s linear infinite}
+@keyframes bob{50%{transform:translateY(-14px)}}
+@keyframes scan{from{top:-2px}to{top:100%}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="orb o1"></div><div class="orb o2"></div>
+<div class="bg" aria-hidden="true">
+<svg class="s1" viewBox="0 0 200 210"><path fill="#4f6bff22" d="M100 10 L180 40 V100 C180 150 140 185 100 200 C60 185 20 150 20 100 V40 Z"/><path d="M65 105 L92 132 L140 80"/></svg>
+<svg class="s2" viewBox="0 0 200 200"><rect fill="#9b5cff22" x="35" y="90" width="130" height="95" rx="14"/><path d="M65 90 V65 a35 35 0 0 1 70 0 V90"/><circle cx="100" cy="132" r="12"/><path d="M100 144 V164"/></svg>
+<svg class="s3" viewBox="0 0 200 80"><circle cx="35" cy="40" r="22"/><circle cx="35" cy="40" r="7"/><path d="M57 40 H185 M150 40 V62 M170 40 V56"/></svg>
+<svg class="s4" viewBox="0 0 120 110"><path d="M20 60 a40 40 0 0 1 80 0 M32 60 a28 28 0 0 1 56 0 M44 60 a16 16 0 0 1 32 0 M60 60 V100 M48 60 V92 M72 60 V88 M36 60 V80 M84 60 V84"/></svg>
+<pre class="bin">01010000 01000001 01010011 01010011
+01010111 01001111 01010010 01000100
+01010011 01000001 01000110 01000101</pre>
+<i class="scan"></i>
+</div>
+<main>
+<h1>Password Strength &amp; Similarity Checker</h1>
+<p class="sub">Type a password to see how strong it is, what makes it weak, and whether it is too close to another password. Everything stays in your browser. Nothing is saved or sent anywhere.</p>
+
+<div class="tabs" role="tablist">
+<button class="tab" role="tab" id="t1" aria-selected="true">Check strength</button>
+<button class="tab" role="tab" id="t2" aria-selected="false">Compare two</button>
+</div>
+
+<section id="p1">
+<div class="card">
+<div class="row"><input id="pw" type="password" placeholder="Type a password to test" autocomplete="off" spellcheck="false" maxlength="127" aria-label="Password"><button class="sm" id="eye" type="button">Show</button></div>
+<div class="chips" id="samples"></div>
+</div>
+<div class="card" id="res">
+<div class="big"><span id="lab">Type a password above to start</span><span id="num"></span></div>
+<div class="meter"><i id="bar"></i></div>
+<p id="meaning" style="margin:8px 0 0;font-weight:600"></p>
+<div class="stats" id="stats"></div>
+<p class="hint" id="fhint" style="margin:12px 0 0" hidden>What to fix (the − number is the points lost):</p>
+<ul class="f" id="finds"></ul>
+</div>
+<div class="card">
+<h2>Reuse check <span class="hint" id="hcount">(0 saved)</span></h2>
+<p class="hint">Is your new password just an old one with small changes? Step 1: type the old password above and press “Save”. Step 2: type the new one. You will get a warning if it is too close. The password itself is never kept, only a scrambled “fingerprint”, and it disappears when you close this page.</p>
+<div class="row"><button class="sm pri" id="save" type="button">Save this password for comparison</button><button class="sm" id="clear" type="button">Forget all</button></div>
+<ul class="f" id="hist"></ul>
+<p class="hint" id="hnote" style="margin:8px 0 0"></p>
+</div>
+</section>
+
+<section id="p2" hidden>
+<div class="card">
+<div class="row" style="margin-bottom:8px"><input id="a" type="password" placeholder="First password" autocomplete="off" aria-label="First password"></div>
+<div class="row"><input id="b" type="password" placeholder="Second password" autocomplete="off" aria-label="Second password"></div>
+<div class="row" style="margin-top:8px"><button class="sm" id="cshow" type="button">Show passwords</button></div>
+<p class="hint" id="cempty" style="margin:12px 0 0">Type a password in both boxes. You will see how much the second one copies the first.</p>
+<div id="cres" hidden>
+<div class="big" style="margin-top:14px"><span id="vtitle"></span><span id="sim"></span></div>
+<div class="meter"><i id="sbar"></i></div>
+<p id="vtext" style="margin:6px 0 12px"></p>
+<div class="sbs"><div class="k">First</div><div class="pwv" id="va"></div><div class="k">Second</div><div class="pwv" id="vb"></div></div>
+<p class="hint" style="margin:0 0 10px"><mark class="hl">Highlighted</mark> = the longest part that is the same in both.</p>
+<ul class="f" id="why"></ul>
+<p id="vtip" class="hint" style="margin:10px 0 0"></p>
+</div>
+</div>
+</section>
+
+
+</main>
+<script>
+"use strict";
+const WORDS=["password","123456","12345678","123456789","qwerty","qwertyuiop","abc123","monkey","letmein","dragon","111111","baseball","iloveyou","trustno1","sunshine","master","welcome","shadow","ashley","football","michael","ninja","mustang","admin","administrator","login","princess","starwars","whatever","hello","freedom","batman","superman","summer","winter","spring","autumn","secret","computer","internet","cricket","chennai","krishna","tamil","india","college","student","google","facebook","pokemon","liverpool","arsenal","charlie","jordan","hunter","harley","ranger","buster","thomas","robert","soccer","hockey","killer","access","flower","passw0rd","p@ssword","changeme","default","test1234"];
+const MOD=1000000007,BASE=256,ROWS=["qwertyuiop","asdfghjkl","zxcvbnm","1234567890","!@#$%^&*()"];
+
+/* hash table with chaining */
+const djb2=s=>{let h=5381;for(let i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))>>>0;return h};
+const fnv=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)>>>0}return h};
+const TABLE=Array.from({length:127},()=>[]);
+WORDS.forEach(w=>TABLE[djb2(w)%127].push(w));
+const htHas=w=>TABLE[djb2(w)%127].includes(w);
+
+const LEET={"@":"a","4":"a","0":"o","1":"i","!":"i","3":"e","$":"s","5":"s","7":"t"};
+const normalize=s=>[...s.toLowerCase()].map(c=>LEET[c]||c).join("");
+
+/* Rabin-Karp */
+function rabinKarp(t,p){
+  const n=t.length,m=p.length;if(!m||m>n)return -1;
+  let hp=1,ph=0,th=0;for(let i=1;i<m;i++)hp=hp*BASE%MOD;
+  for(let i=0;i<m;i++){ph=(ph*BASE+p.charCodeAt(i))%MOD;th=(th*BASE+t.charCodeAt(i))%MOD}
+  for(let i=0;i<=n-m;i++){
+    if(ph===th&&t.substr(i,m)===p)return i;
+    if(i<n-m){th=(th+MOD-t.charCodeAt(i)*hp%MOD)%MOD;th=(th*BASE+t.charCodeAt(i+m))%MOD}
+  }
+  return -1;
+}
+/* KMP */
+function failure(p){const f=[0];for(let i=1,k=0;i<p.length;i++){while(k&&p[i]!==p[k])k=f[k-1];if(p[i]===p[k])k++;f[i]=k}return f}
+function kmp(t,p){
+  if(!p.length||p.length>t.length)return -1;const f=failure(p);
+  for(let i=0,k=0;i<t.length;i++){while(k&&t[i]!==p[k])k=f[k-1];if(t[i]===p[k])k++;if(k===p.length)return i-p.length+1}
+  return -1;
+}
+const smallestPeriod=s=>s.length-failure(s)[s.length-1];
+
+/* repeated substring: rolling hashes in a hash map, binary search on length */
+function hasRepeat(s,L){
+  const n=s.length;if(L<1||2*L>n)return -1;
+  let hp=1,h=0;for(let i=1;i<L;i++)hp=hp*BASE%MOD;
+  for(let i=0;i<L;i++)h=(h*BASE+s.charCodeAt(i))%MOD;
+  const seen=new Map();
+  for(let i=0;i<=n-L;i++){
+    if(i>0){h=(h+MOD-s.charCodeAt(i-1)*hp%MOD)%MOD;h=(h*BASE+s.charCodeAt(i+L-1))%MOD}
+    const b=seen.get(h)||[];
+    for(const j of b)if(i-j>=L&&s.substr(i,L)===s.substr(j,L))return i;
+    b.push(i);seen.set(h,b);
+  }
+  return -1;
+}
+function longestRepeat(s){
+  let hi=Math.floor(s.length/2),pos=hasRepeat(s,3);
+  if(hi<3||pos<0)return null;
+  let best=3,bp=pos,lo=4;
+  while(lo<=hi){const mid=(lo+hi)>>1,p=hasRepeat(s,mid);if(p>=0){best=mid;bp=p;lo=mid+1}else hi=mid-1}
+  return{len:best,text:s.substr(bp,best)};
+}
+
+/* pattern detectors */
+function keyboardRun(s){
+  let best="";
+  for(const row of ROWS){const rev=[...row].reverse().join("");
+    for(let i=0;i<s.length;i++)for(let L=4;i+L<=s.length;L++){
+      const w=s.substr(i,L);if(kmp(row,w)<0&&kmp(rev,w)<0)break;if(L>best.length)best=w}}
+  return best;
+}
+const sameClass=(a,b)=>(/\d/.test(a)&&/\d/.test(b))||(/[a-z]/.test(a)&&/[a-z]/.test(b));
+function sequenceRun(s){
+  let best="";
+  for(let i=0;i+1<s.length;i++){
+    const d=s.charCodeAt(i+1)-s.charCodeAt(i);if(Math.abs(d)!==1||!sameClass(s[i],s[i+1]))continue;
+    let j=i+1;while(j+1<s.length&&s.charCodeAt(j+1)-s.charCodeAt(j)===d&&sameClass(s[j],s[j+1]))j++;
+    if(j-i+1>=3&&j-i+1>best.length)best=s.slice(i,j+1);
+  }
+  return best;
+}
+function charRun(s){let best=0,c="";for(let i=0;i<s.length;){let j=i;while(j<s.length&&s[j]===s[i])j++;if(j-i>best){best=j-i;c=s[i]}i=j}return{len:best,c}}
+
+/* fingerprints and similarity */
+function fingerprint(norm){
+  const set=new Set();for(let i=0;i+3<=norm.length;i++)set.add(fnv(norm.substr(i,3)));
+  return[...set].sort((a,b)=>a-b);
+}
+function jaccard(a,b){
+  if(!a.length||!b.length)return 0;
+  let i=0,j=0,x=0;
+  while(i<a.length&&j<b.length){if(a[i]===b[j]){x++;i++;j++}else if(a[i]<b[j])i++;else j++}
+  return x/(a.length+b.length-x);
+}
+function lcsub(a,b){
+  let best=0,prev=new Array(b.length+1).fill(0);
+  for(let i=1;i<=a.length;i++){const cur=new Array(b.length+1).fill(0);
+    for(let j=1;j<=b.length;j++){if(a[i-1]===b[j-1]){cur[j]=prev[j-1]+1;if(cur[j]>best)best=cur[j]}}prev=cur}
+  return best;
+}
+
+/* analysis */
+const history=[];let skipId=null;const idOf=s=>fnv(s)+"."+s.length;
+function analyze(pw){
+  const n=pw.length,lower=pw.toLowerCase(),norm=normalize(pw),F=[];
+  const add=(p,m)=>F.push({p,m});
+  const types=[/[a-z]/,/[A-Z]/,/\d/,/[^A-Za-z0-9]/];
+  const has=types.map(r=>r.test(pw)),classes=has.filter(Boolean).length;
+  const pool=(has[0]?26:0)+(has[1]?26:0)+(has[2]?10:0)+(has[3]?33:0);
+  const bits=n*Math.log2(pool);
+  let score=Math.min(100,Math.floor(bits*100/72)),common=false;
+  if(n<8)add(20,"Too short. Use at least 12 characters");else if(n<12)add(5,"A bit short. Longer is safer (12 or more)");
+  if(classes<3)add(10,`Mix more kinds of characters (you used only ${classes} of: small letters, capitals, numbers, symbols)`);
+  if(htHas(lower)||htHas(norm)){common=true;add(60,"This is a very common password that hackers try first (even with swaps like @ for a)")}
+  else{let k=0;for(const w of WORDS){if(w.length<4||k>=2)continue;
+    if(rabinKarp(lower,w)>=0||(/^[a-z]+$/.test(w)&&rabinKarp(norm,w)>=0)){add(15,`Contains the easy-to-guess word “${w}”`);k++}}}
+  const kb=keyboardRun(lower);if(kb.length>=4)add(15,`“${kb}” is just keys next to each other on the keyboard`);
+  const sq=sequenceRun(lower);if(sq)add(10,`“${sq}” follows a simple order (like abc or 123)`);
+  const cr=charRun(lower);if(cr.len>=3)add(10,`The character “${cr.c}” is repeated ${cr.len} times in a row`);
+  const per=smallestPeriod(lower);
+  if(n>=4&&per>=2&&per<n&&n%per===0)add(25,`The whole password is just “${lower.slice(0,per)}” repeated ${n/per} times`);
+  else{const r=longestRepeat(lower);if(r)add(Math.min(20,5+2*r.len),`The part “${r.text}” appears more than once`)}
+  const y=lower.match(/(19|20)\d\d/);if(y)add(5,`Contains a year (${y[0]}). Years are easy to guess`);
+  const fp=fingerprint(norm);let mx=0;history.forEach(h=>{if(skipId!==null&&h.id===skipId&&idOf(pw)===skipId)return;mx=Math.max(mx,jaccard(fp,h.fp))});
+  if(mx>=.8)add(30,`Almost the same as a password you saved (${Math.round(mx*100)}% alike)`);
+  else if(mx>=.5)add(15,`Quite close to a password you saved (${Math.round(mx*100)}% alike)`);
+  score-=F.reduce((s,f)=>s+f.p,0);if(common&&score>10)score=10;score=Math.max(0,score);
+  const label=score<30?"Very weak":score<50?"Weak":score<70?"Fair":score<85?"Strong":"Very strong";
+  return{n,classes,bits,F,score,label,fp};
+}
+
+/* UI */
+const $=id=>document.getElementById(id);
+function renderAnalyze(){
+  const pw=$("pw").value,list=$("finds");list.textContent="";if(skipId!==null&&idOf(pw)!==skipId)skipId=null;
+  if(!pw){$("lab").textContent="Type a password above to start";$("num").textContent="";$("bar").style.width="0";$("stats").textContent="";$("meaning").textContent="";$("fhint").hidden=true;return}
+  const r=analyze(pw);
+  $("lab").textContent=r.label;$("num").textContent=r.score+"/100";
+  $("bar").style.width=r.score+"%";$("bar").style.background=`hsl(${r.score*1.2},70%,45%)`;$("bar").style.boxShadow=`0 0 14px hsl(${r.score*1.2},70%,45%)`;
+  $("stats").textContent=`${r.n} characters · ${r.classes} of 4 kinds used (small letters, CAPITALS, numbers, symbols)`;$("meaning").textContent=({"Very weak":"Very easy to crack. Do not use this one.","Weak":"Could be cracked quickly. Fix the problems below.","Fair":"Okay, but it can be better. Fix the problems below.","Strong":"Good. Hard to guess.","Very strong":"Excellent. Very hard to guess."})[r.label];$("fhint").hidden=false;
+  if(!r.F.length){const li=document.createElement("li");li.className="ok";li.textContent="Nothing to fix. Great password!";list.append(li)}
+  r.F.forEach(f=>{const li=document.createElement("li"),b=document.createElement("b"),s=document.createElement("span");
+    b.textContent="−"+f.p;s.textContent=f.m;li.append(b,s);list.append(li)});
+}
+function renderHistory(){
+  $("hcount").textContent=`(${history.length} saved)`;
+  const ul=$("hist");ul.textContent="";
+  history.forEach((h,i)=>{const li=document.createElement("li");li.textContent=`Saved password ${i+1} · its score was ${h.score}/100`;ul.append(li)});
+}
+let cshow=false;
+function lcsInfo(a,b){
+  let best=0,ea=0,eb=0,prev=new Array(b.length+1).fill(0);
+  for(let i=1;i<=a.length;i++){const cur=new Array(b.length+1).fill(0);
+    for(let j=1;j<=b.length;j++)if(a[i-1]===b[j-1]){cur[j]=prev[j-1]+1;if(cur[j]>best){best=cur[j];ea=i;eb=j}}
+    prev=cur}
+  return{len:best,sa:ea-best,sb:eb-best};
+}
+function paint(el,s,st,len,show){
+  el.textContent="";const t=x=>show?x:"•".repeat(x.length);
+  const m=document.createElement("mark");m.className="hl";m.textContent=t(s.substr(st,len));
+  el.append(t(s.slice(0,st)),m,t(s.slice(st+len)));
+}
+function renderCompare(){
+  const a=$("a").value,b=$("b").value,ok=a&&b;
+  $("cres").hidden=!ok;$("cempty").hidden=!!ok;
+  if(!ok)return;
+  const fa=fingerprint(normalize(a)),fb=fingerprint(normalize(b)),sa=new Set(fa);
+  const inter=fb.filter(x=>sa.has(x)).length,union=fa.length+fb.length-inter;
+  const la=a.toLowerCase(),lb=b.toLowerCase(),L=lcsInfo(la,lb),sh=Math.min(a.length,b.length);
+  const pTri=union?Math.round(100*inter/union):0,pChunk=Math.round(100*L.len/sh);
+  const same=la===lb,all=same?100:Math.max(pTri,pChunk);
+  const V=same?["Identical","These are the same password (capital letters ignored). Never reuse a password."]
+    :all>=80?["Almost the same","Changing a few characters does not make a new password. Anyone who learns one could easily guess the other."]
+    :all>=50?["Too similar","A big part is copied. Attackers try small changes like this first."]
+    :all>=25?["A little alike","Some pieces repeat, but it is hard to guess one from the other."]
+    :["Different","Good: knowing one tells you almost nothing about the other."];
+  $("vtitle").textContent=V[0];$("vtext").textContent=V[1];$("sim").textContent=all+"% similar";
+  const col=`hsl(${120*(1-all/100)},70%,45%)`;
+  $("sbar").style.width=all+"%";$("sbar").style.background=col;$("sbar").style.boxShadow=`0 0 14px ${col}`;
+  const hl=L.len>=2?L.len:0;
+  paint($("va"),a,L.sa,hl,cshow);paint($("vb"),b,L.sb,hl,cshow);
+  const why=$("why");why.textContent="";
+  [["Same chunk",`Longest part that is identical: ${L.len} character${L.len===1?"":"s"} in a row, which is ${pChunk}% of the shorter password.`],
+   ["Same pieces",`Cut into 3-letter pieces, ${inter} of ${union} different pieces appear in both (${pTri}%). Symbols like @ and 0 count as a and o.`],
+   ["Result",`The headline number is the higher of those two (${pChunk}% and ${pTri}%), because a small edit of an old password is still easy to guess.`]
+  ].forEach(([k,v])=>{const li=document.createElement("li"),kb=document.createElement("b"),sp=document.createElement("span");
+    kb.textContent=k;kb.style.color="var(--acc)";kb.style.minWidth="96px";sp.textContent=v;li.append(kb,sp);why.append(li)});
+  $("vtip").textContent=all>=50?"Tip: choose a completely new password or passphrase, not the old one with a changed number or word.":"Tip: keep every account on its own unique password.";
+}
+$("pw").addEventListener("input",renderAnalyze);
+$("a").addEventListener("input",renderCompare);$("b").addEventListener("input",renderCompare);
+$("cshow").onclick=()=>{cshow=!cshow;$("cshow").textContent=cshow?"Hide passwords":"Show passwords";renderCompare()};
+$("eye").onclick=()=>{const p=$("pw");const show=p.type==="password";p.type=show?"text":"password";$("eye").textContent=show?"Hide":"Show"};
+$("save").onclick=()=>{const pw=$("pw").value;if(!pw)return;const r=analyze(pw);if(history.length>=10)history.shift();history.push({fp:r.fp,score:r.score,id:idOf(pw)});skipId=idOf(pw);$("hnote").textContent="Saved. Now type a different password above to see how close it is.";renderHistory();renderAnalyze()};
+$("clear").onclick=()=>{history.length=0;skipId=null;$("hnote").textContent="All saved passwords were forgotten.";renderHistory();renderAnalyze()};
+["password","P@ssw0rd2024","qwerty12345","abcabcabc","Summer2024!","Summer2025!","xK9#mQ2$vL7!"].forEach(s=>{
+  const b=document.createElement("button");b.type="button";b.className="sm";b.textContent=s;
+  b.onclick=()=>{$("pw").value=s;renderAnalyze()};$("samples").append(b)});
+const tabs=[["t1","p1"],["t2","p2"]];
+tabs.forEach(([t,p])=>{$(t).onclick=()=>{tabs.forEach(([t2,p2])=>{$(t2).setAttribute("aria-selected",t2===t);$(p2).hidden=p2!==p})}});
+renderHistory();
+</script>
+</body>
+</html>
